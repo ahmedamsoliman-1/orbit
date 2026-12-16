@@ -1,0 +1,200 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Activity, ArrowUpRight, Box, Check, ChevronRight, CircleAlert, CircleDot,
+  ExternalLink, GitBranch, Layers3, Orbit as OrbitIcon, Pencil, Plus, RefreshCw,
+  Search, ShieldCheck, Trash2, X,
+} from "lucide-react";
+import { DomainPanel } from "./domain-panel";
+import { ProjectDialog } from "./project-dialog";
+import { primaryDomain } from "@/lib/domain";
+import type { Project, ProjectInput, RegistryData } from "@/lib/types";
+
+interface Props {
+  initialData: RegistryData;
+  initialError: string | null;
+}
+
+type Filter = "all" | "active" | "paused" | "archived" | "attention";
+
+export function RegistryDashboard({ initialData, initialError }: Props) {
+  const [data, setData] = useState(initialData);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Project | null | undefined>(undefined);
+  const [notice, setNotice] = useState<{ kind: "error" | "success"; text: string } | null>(
+    initialError ? { kind: "error", text: initialError } : null,
+  );
+
+  const active = data.projects.filter((project) => project.status === "active" && !project.missingFromVercel).length;
+  const hosts = new Set(data.projects.flatMap((project) => project.domains.map((domain) => domain.name))).size;
+  const attentionCount = data.projects.filter(needsAttention).length;
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return data.projects.filter((project) => {
+      if (filter === "attention" ? !needsAttention(project) : filter !== "all" && project.status !== filter) return false;
+      if (!query) return true;
+      return [project.name, project.description, project.notes, project.repository ?? "", project.repoUrl,
+        ...project.tags, ...project.domains.map((domain) => domain.name)].join(" ").toLowerCase().includes(query);
+    });
+  }, [data.projects, filter, search]);
+
+  async function request(url: string, method: string, body: unknown | undefined, action: string) {
+    setBusy(action);
+    try {
+      const response = await fetch(url, {
+        method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const payload = await response.json() as RegistryData & { error?: string };
+      if (!response.ok) throw new Error(payload.error || "The request could not be completed.");
+      setData(payload);
+      return payload;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveProject(input: ProjectInput, id?: string): Promise<void> {
+    await request(id ? `/api/projects/${id}` : "/api/projects", id ? "PATCH" : "POST", input, id ?? "new");
+    setNotice({ kind: "success", text: id ? "Project updated." : "Project added to your registry." });
+  }
+
+  async function sync() {
+    try {
+      const updated = await request("/api/sync", "POST", undefined, "sync");
+      setNotice({ kind: "success", text: `Sync complete · ${updated.sync.imported} matching projects from ${updated.sync.scanned} scanned.` });
+    } catch (error) {
+      setNotice({ kind: "error", text: message(error) });
+    }
+  }
+
+  async function remove(project: Project) {
+    if (!window.confirm(`Remove “${project.name}” from Orbit? The Vercel project and domains will not be changed.`)) return;
+    try {
+      await request(`/api/projects/${project.id}`, "DELETE", undefined, project.id);
+      setNotice({ kind: "success", text: "Removed from Orbit. Vercel was not changed." });
+    } catch (error) {
+      setNotice({ kind: "error", text: message(error) });
+    }
+  }
+
+  async function check(project: Project) {
+    try {
+      await request(`/api/projects/${project.id}/health`, "POST", undefined, `health-${project.id}`);
+    } catch (error) {
+      setNotice({ kind: "error", text: message(error) });
+    }
+  }
+
+  async function saveDomain(value: { notes: string; renewalCost: string; renewalReminderDays: number }) {
+    await request("/api/domain", "PATCH", value, "domain");
+    setNotice({ kind: "success", text: "Domain notes and reminder preference saved." });
+  }
+
+  return (
+    <>
+      <header className="site-header">
+        <a className="brand" href="#" aria-label="Orbit home"><span className="brand-mark"><OrbitIcon size={24} strokeWidth={1.6} /></span><span>orbit</span></a>
+        <div className="header-right">
+          <span className="scope-label">{data.apexDomain}</span>
+          <span className="connection"><span className={`connection-dot ${!data.vercelConfigured ? "manual-dot" : ""}`} />{data.vercelConfigured ? "Vercel sync ready" : "Manual mode"}</span>
+        </div>
+      </header>
+
+      <main className="shell">
+        <section className="hero">
+          <div>
+            <div className="eyebrow"><span /> YOUR INFRASTRUCTURE, IN FOCUS</div>
+            <h1>Your projects,<br /><span>within sight.</span></h1>
+            <p>A quiet home for everything you ship on Vercel.<br className="desktop-break" /> Less hunting. More knowing.</p>
+          </div>
+          <div className="hero-actions">
+            <button className="button button-primary" onClick={() => setEditing(null)}><Plus size={18} /> Add project</button>
+            <button className="button button-secondary" onClick={sync} disabled={busy !== null || !data.vercelConfigured} title={data.vercelConfigured ? "Fetch projects, project domains and apex domain metadata" : "Add VERCEL_ACCESS_TOKEN to enable sync"}>
+              <RefreshCw size={16} className={busy === "sync" ? "spin" : ""} />{busy === "sync" ? "Syncing…" : "Sync from Vercel"}
+            </button>
+            <span className="sync-caption">{data.sync.lastSuccessfulAt ? `Last synced ${formatDate(data.sync.lastSuccessfulAt)}` : data.vercelConfigured ? "Read-only · whenever you need it" : "Add a token to enable Vercel sync"}</span>
+          </div>
+        </section>
+
+        <section className="stats-grid" aria-label="Registry summary">
+          <Stat icon={<Layers3 size={19} />} label="PROJECTS" value={data.projects.length} detail="in your registry" />
+          <Stat icon={<CircleDot size={19} />} label="ACTIVE" value={active} detail="out in the world" />
+          <Stat icon={<OrbitIcon size={19} />} label="HOSTNAMES" value={hosts} detail={`under ${data.apexDomain}`} />
+          <Stat icon={<ShieldCheck size={19} />} label="NEEDS ATTENTION" value={attentionCount} detail={attentionCount ? "worth a look" : "all looking good"} accent={attentionCount > 0} />
+        </section>
+
+        <DomainPanel domain={data.domain} saving={busy === "domain"} onSave={saveDomain} />
+
+        <section className="registry-section" aria-labelledby="registry-heading">
+          <div className="registry-heading">
+            <div><div className="section-eyebrow"><Box size={15} /> THE REGISTRY</div><h2 id="registry-heading">Your projects <span>{data.projects.length}</span></h2></div>
+            <button className="small-button" onClick={() => setEditing(null)}><Plus size={15} /> New project</button>
+          </div>
+          <div className="registry-toolbar">
+            <label className="search-field"><Search size={17} /><input aria-label="Search projects" placeholder="Search by name, domain, repository, tag…" value={search} onChange={(event) => setSearch(event.target.value)} />{search && <button aria-label="Clear search" onClick={() => setSearch("")}><X size={15} /></button>}</label>
+            <div className="filter-tabs" aria-label="Filter projects">
+              {(["all", "active", "paused", "archived", "attention"] as Filter[]).map((item) => <button key={item} className={filter === item ? "selected" : ""} onClick={() => setFilter(item)}>{item === "attention" ? "Attention" : item[0].toUpperCase() + item.slice(1)}{item === "attention" && attentionCount > 0 ? ` ${attentionCount}` : ""}</button>)}
+            </div>
+          </div>
+
+          {filtered.length ? (
+            <div className="table-wrap">
+              <table className="project-table">
+                <thead><tr><th>PROJECT</th><th>HOSTNAME</th><th>LAST DEPLOYMENT</th><th>REPOSITORY</th><th>LIFECYCLE</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                <tbody>{filtered.map((project) => <ProjectRow key={project.id} project={project} apex={data.apexDomain} busy={busy} onEdit={() => setEditing(project)} onCheck={() => check(project)} onDelete={() => remove(project)} />)}</tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="empty-state"><span className="empty-orbit"><OrbitIcon size={48} strokeWidth={1} /></span><h3>{data.projects.length ? "Nothing matches that view." : "Give your projects a place to land."}</h3><p>{data.projects.length ? "Try another search or lifecycle filter." : "Add a project manually, or connect your Vercel token and let sync do the finding."}</p>{data.projects.length ? <button className="button button-secondary" onClick={() => { setSearch(""); setFilter("all"); }}>Clear filters</button> : <button className="button button-primary" onClick={() => setEditing(null)}><Plus size={16} /> Add your first project</button>}</div>
+          )}
+          <div className="registry-footer"><span><span className="tiny-dot" /> {filtered.length} of {data.projects.length} shown</span><span>Vercel metadata is read-only. Your notes stay yours.</span></div>
+        </section>
+
+        <footer className="site-footer"><span><OrbitIcon size={15} /> Keep your shipping universe organized.</span><div><a href="https://vercel.com/dashboard" target="_blank" rel="noopener noreferrer">Vercel dashboard <ArrowUpRight size={12} /></a><span className="footer-divider" /><span>Stored in Upstash Redis</span></div></footer>
+      </main>
+
+      {editing !== undefined && <ProjectDialog key={editing?.id ?? "new"} project={editing} apexDomain={data.apexDomain} onClose={() => setEditing(undefined)} onSave={saveProject} />}
+      {notice && <div className={`toast toast-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>{notice.kind === "error" ? <CircleAlert size={18} /> : <Check size={18} />}<span>{notice.text}</span><button aria-label="Dismiss notification" onClick={() => setNotice(null)}><X size={15} /></button></div>}
+    </>
+  );
+}
+
+function Stat({ icon, label, value, detail, accent = false }: { icon: React.ReactNode; label: string; value: number; detail: string; accent?: boolean }) {
+  return <article className={`stat-card ${accent ? "stat-attention" : ""}`}><div className="stat-icon">{icon}</div><span className="stat-label">{label}</span><strong>{value.toString().padStart(2, "0")}</strong><span className="stat-detail">{detail}</span></article>;
+}
+
+function ProjectRow({ project, apex, busy, onEdit, onCheck, onDelete }: { project: Project; apex: string; busy: string | null; onEdit: () => void; onCheck: () => void; onDelete: () => void }) {
+  const domain = primaryDomain(project.domains, apex);
+  const deployment = project.productionDeployment;
+  const deploymentKind = deployment?.state === "READY" ? "green" : deployment?.state === "ERROR" ? "orange" : deployment ? "amber" : "muted";
+  const status = project.missingFromVercel ? "Not seen in Vercel" : project.status;
+  const initials = project.name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
+  return (
+    <tr className={project.status === "archived" ? "row-archived" : ""}>
+      <td><div className="project-name-cell"><span className="project-avatar">{initials}</span><div><strong>{project.name}</strong><span>{project.framework || (project.source === "manual" ? "Manual record" : project.vercelName)}</span>{project.tags.length > 0 && <div className="tags">{project.tags.slice(0, 2).map((tag) => <span key={tag}>#{tag}</span>)}{project.tags.length > 2 && <span>+{project.tags.length - 2}</span>}</div>}</div></div></td>
+      <td>{domain ? <><a className="hostname-link" href={`https://${domain.name}`} target="_blank" rel="noopener noreferrer">{domain.name}<ExternalLink size={12} /></a><div className="domain-subline"><span className={`mini-status ${domain.verified === false ? "orange" : domain.verified ? "green" : "muted"}`}>{domain.verified === false ? "Unverified" : domain.verified ? "Verified" : "Not synced"}</span>{project.domains.length > 1 ? ` +${project.domains.length - 1} more` : ""}</div>{project.health && <span className={`health ${project.health.reachable && (project.health.httpStatus ?? 500) < 400 ? "health-good" : "health-alert"}`} title={`Checked ${formatDate(project.health.checkedAt)} · ${project.health.latencyMs}ms`}>{project.health.httpStatus ? `HTTP ${project.health.httpStatus}` : "Unreachable"} · {project.health.latencyMs}ms</span>}</> : "—"}</td>
+      <td><span className={`deployment-state text-${deploymentKind}`}><span className="status-dot" />{deployment ? deployment.state : "No data"}</span><span className="cell-note">{deployment?.readyAt ? formatDate(deployment.readyAt) : "Sync for deployment state"}</span></td>
+      <td>{project.repository || project.repoUrl ? <a className="repo-link" href={project.repoUrl || undefined} target="_blank" rel="noopener noreferrer"><GitBranch size={14} /><span>{project.repository || "Repository"}</span></a> : <span className="muted">Not connected</span>}{project.productionBranch && <span className="cell-note">Branch · {project.productionBranch}</span>}</td>
+      <td><span className={`status-badge ${statusClass(project)}`}>{status === "active" && <span className="status-dot" />}{capitalize(status)}</span>{project.vercelPaused && <span className="cell-note">Paused in Vercel</span>}</td>
+      <td><div className="row-actions"><button className="icon-button check-button" aria-label={`Check ${project.name} reachability`} title="Check live HTTP reachability" onClick={onCheck} disabled={busy !== null || !domain}>{busy === `health-${project.id}` ? <RefreshCw size={15} className="spin" /> : <Activity size={15} />}</button><button className="icon-button" aria-label={`Edit ${project.name}`} title="Edit in Orbit" onClick={onEdit}><Pencil size={15} /></button><button className="icon-button delete-button" aria-label={`Remove ${project.name}`} title="Remove from Orbit only" onClick={onDelete} disabled={busy !== null}><Trash2 size={15} /></button><ChevronRight size={14} className="row-chevron" /></div></td>
+    </tr>
+  );
+}
+
+function needsAttention(project: Project) {
+  return project.missingFromVercel || project.vercelPaused === true || project.productionDeployment?.state === "ERROR" || project.domains.some((domain) => domain.verified === false);
+}
+
+function statusClass(project: Project) {
+  if (project.missingFromVercel) return "badge-orange";
+  if (project.status === "active") return "badge-green";
+  if (project.status === "paused") return "badge-amber";
+  return "badge-muted";
+}
+
+function capitalize(value: string) { return value[0].toUpperCase() + value.slice(1); }
+function formatDate(value: string) { return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(value)); }
+function message(error: unknown) { return error instanceof Error ? error.message : "Something went wrong. Please try again."; }
