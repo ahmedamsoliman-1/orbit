@@ -21,7 +21,7 @@
 
 * { box-sizing: border-box; }
 html { color-scheme: dark; scroll-behavior: smooth; }
-body { margin: 0; min-width: 320px; background: var(--bg); }
+body { margin: 0; background: var(--bg); }
 button, input, textarea, select { font: inherit; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; cursor: pointer; }
@@ -264,7 +264,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--green-dark); out
   .registry-heading h2 { font-size: 26px; }
   .filter-tabs { flex-wrap: wrap; justify-content: flex-start; }
   .filter-tabs button { padding: 7px 9px; }
-  .registry-heading { margin-bottom: 20px; }
+  .registry-heading { flex-wrap: wrap; row-gap: 14px; margin-bottom: 20px; }
   .table-wrap { background: transparent; border: 0; overflow: visible; }
   .project-table, .project-table tbody { display: block; }
   .project-table thead { display: none; }

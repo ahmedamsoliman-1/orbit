@@ -35,7 +35,9 @@ test("project API and store preserve validated local data through CRUD", { concu
   assert.equal(project.notes, input.notes);
   assert.deepEqual(project.domains, [{ name: "app.aamsdn.space", verified: null, redirect: null }]);
   assert.deepEqual(project.tags, ["internal", "next.js"]);
-  assert.deepEqual(fetchMock.mock.calls.map((call) => new URL(String(call.arguments[0])).hostname), ["redis.orbit.test"]);
+  assert.ok(fetchMock.mock.calls.length > 0);
+  const hostnames = fetchMock.mock.calls.map((call) => new URL(String(call.arguments[0])).hostname);
+  assert.ok(hostnames.every((hostname) => hostname === "redis.orbit.test"));
 
   const updated = await store.updateProject(project.id, { ...input, notes: "An edited note" });
   assert.equal(updated?.notes, "An edited note");

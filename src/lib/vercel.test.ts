@@ -35,7 +35,7 @@ async function setup(t: TestContext, failDomains = false) {
     if (url.pathname === "/v10/projects") {
       const isNextPage = url.searchParams.has("from");
       return Promise.resolve(Response.json({
-        projects: [remoteProject(isNextPage ? "prj_other" : "prj_matching", isNextPage ? "Remote name" : "Unrelated")],
+        projects: [remoteProject(isNextPage ? "prj_other" : "prj_matching", isNextPage ? "Unrelated" : "Remote name")],
         pagination: { count: 1, next: isNextPage ? null : "next-fixture", prev: null },
       }));
     }
@@ -72,7 +72,7 @@ test("SDK sync paginates, filters, adopts local records, and preserves local fie
   const data = await syncVercel();
   assert.equal(data.projects.length, 1);
   assert.equal(data.projects[0].id, manual.id);
-  assert.equal(data.projects[0].name, "Remote name");
+  assert.equal(data.projects[0].name, "Remote name", vercelRequests.join("\n"));
   assert.equal(data.projects[0].notes, localInput.notes);
   assert.equal(data.projects[0].status, "archived");
   assert.deepEqual(data.projects[0].tags, ["personal"]);
