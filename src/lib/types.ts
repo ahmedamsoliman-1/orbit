@@ -1,10 +1,15 @@
 export const projectStatuses = ["active", "paused", "archived"] as const;
 export type ProjectStatus = (typeof projectStatuses)[number];
 
+export const domainKinds = ["custom", "vercel"] as const;
+export type DomainKind = (typeof domainKinds)[number];
+
 export interface ProjectDomain {
   name: string;
   verified: boolean | null;
   redirect: string | null;
+  /** `vercel` marks the hostname Vercel assigns to a project (`*.vercel.app`). */
+  kind: DomainKind;
 }
 
 export interface HealthCheck {

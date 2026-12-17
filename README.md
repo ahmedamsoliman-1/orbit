@@ -54,10 +54,10 @@ The `ORBIT_APEX_DOMAIN` setting defaults to `aamsdn.space`. Press **Sync from Ve
 | Vercel SDK call | Used for |
 | --- | --- |
 | `projects.getProjects` | Paginated accessible project list, framework, repository, latest deployments |
-| `projects.getProjectDomains` | Custom hostnames and verification state for each project |
+| `projects.getProjectDomains` | Every hostname of a project — custom ones under the apex and the Vercel-assigned `*.vercel.app` hostname — with verification state |
 | `domains.getDomain` | Apex-domain expiry, auto-renew, purchase date, nameservers, verification |
 
-Only projects with at least one hostname equal to `aamsdn.space` or ending in `.aamsdn.space` are imported. Imported records are matched by stable Vercel ID. A manually created record with a matching hostname is adopted on its first sync rather than duplicated.
+Only projects with at least one hostname equal to `aamsdn.space` or ending in `.aamsdn.space` are imported. Once imported, the registry keeps every hostname Vercel reports for the project — all subdomains under the apex plus the `*.vercel.app` hostname Vercel assigns — each tagged with its origin. Vercel-assigned hostnames are synced data: they survive local edits and are not editable in Orbit. Imported records are matched by stable Vercel ID. A manually created record with a matching hostname is adopted on its first sync rather than duplicated.
 
 A missing `VERCEL_TEAM_ID` when resources are team-owned, a token without access to the correct account, or limited project/domain access can produce a `403`/`404`. Check the token scope first. The sync UI reports a safe failure message and does not deliberately overwrite synced records after an upstream failure. Once a full sync succeeds, imported projects missing from that sync are marked **Not seen in Vercel**, not deleted.
 

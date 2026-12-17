@@ -3,7 +3,7 @@ import "server-only";
 import { Vercel } from "@vercel/sdk/node";
 import { z } from "zod";
 import { apexDomain, teamScope } from "./config";
-import { belongsToApex } from "./domain";
+import { belongsToApex, domainKind, sortProjectDomains } from "./domain";
 import { HttpError } from "./http";
 import { mergeVercelProject } from "./merge";
 import { getApexDomain, listProjects, replaceFromVercel } from "./store";
@@ -94,7 +94,12 @@ async function mapWithConcurrency<T, U>(values: T[], limit: number, work: (value
 }
 
 function toProject(remote: RemoteProject, domains: z.infer<typeof remoteProjectDomain>[], now: string): Omit<Project, "id" | "createdAt"> {
-  const matchingDomains = domains.filter((domain) => belongsToApex(domain.name, apexDomain));
+  // Keep every hostname Vercel reports: the custom ones under the apex and the
+  // `*.vercel.app` hostname Vercel assigns to the project itself.
+  const allDomains = domains.map((domain) => ({
+    name: domain.name.toLowerCase(), verified: domain.verified, redirect: domain.redirect ?? null,
+    kind: domainKind(domain.name),
+  }));
   const deployment = remote.latestDeployments?.find((item) => item.target === "production")
     ?? remote.latestDeployments?.[0];
   const repository = remote.link?.repo
@@ -107,9 +112,7 @@ function toProject(remote: RemoteProject, domains: z.infer<typeof remoteProjectD
     framework: remote.framework ?? null, nodeVersion: remote.nodeVersion ?? null,
     rootDirectory: remote.rootDirectory ?? null,
     vercelId: remote.id, vercelName: remote.name, source: "vercel",
-    domains: matchingDomains.map((domain) => ({
-      name: domain.name.toLowerCase(), verified: domain.verified, redirect: domain.redirect ?? null,
-    })),
+    domains: sortProjectDomains(allDomains),
     productionDeployment: deployment ? {
       url: deployment.url, state: deployment.readyState,
       readyAt: iso(deployment.readyAt ?? deployment.createdAt),

@@ -29,7 +29,9 @@ export function RegistryDashboard({ initialData, initialError }: Props) {
   );
 
   const active = data.projects.filter((project) => project.status === "active" && !project.missingFromVercel).length;
-  const hosts = new Set(data.projects.flatMap((project) => project.domains.map((domain) => domain.name))).size;
+  const hostnames = data.projects.flatMap((project) => project.domains.map((domain) => domain.name));
+  const hosts = new Set(hostnames).size;
+  const apexHosts = new Set(data.projects.flatMap((project) => project.domains.filter((domain) => domain.kind !== "vercel").map((domain) => domain.name))).size;
   const attentionCount = data.projects.filter(needsAttention).length;
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -122,7 +124,7 @@ export function RegistryDashboard({ initialData, initialError }: Props) {
         <section className="stats-grid" aria-label="Registry summary">
           <Stat icon={<Layers3 size={19} />} label="PROJECTS" value={data.projects.length} detail="in your registry" />
           <Stat icon={<CircleDot size={19} />} label="ACTIVE" value={active} detail="out in the world" />
-          <Stat icon={<OrbitIcon size={19} />} label="HOSTNAMES" value={hosts} detail={`under ${data.apexDomain}`} />
+          <Stat icon={<OrbitIcon size={19} />} label="HOSTNAMES" value={hosts} detail={`${apexHosts} under ${data.apexDomain}`} />
           <Stat icon={<ShieldCheck size={19} />} label="NEEDS ATTENTION" value={attentionCount} detail={attentionCount ? "worth a look" : "all looking good"} accent={attentionCount > 0} />
         </section>
 
@@ -175,7 +177,7 @@ function ProjectRow({ project, apex, busy, onEdit, onCheck, onDelete }: { projec
   return (
     <tr className={project.status === "archived" ? "row-archived" : ""}>
       <td><div className="project-name-cell"><span className="project-avatar">{initials}</span><div><strong>{project.name}</strong><span>{project.framework || (project.source === "manual" ? "Manual record" : project.vercelName)}</span>{project.tags.length > 0 && <div className="tags">{project.tags.slice(0, 2).map((tag) => <span key={tag}>#{tag}</span>)}{project.tags.length > 2 && <span>+{project.tags.length - 2}</span>}</div>}</div></div></td>
-      <td>{domain ? <><a className="hostname-link" href={`https://${domain.name}`} target="_blank" rel="noopener noreferrer">{domain.name}<ExternalLink size={12} /></a><div className="domain-subline"><span className={`mini-status ${domain.verified === false ? "orange" : domain.verified ? "green" : "muted"}`}>{domain.verified === false ? "Unverified" : domain.verified ? "Verified" : "Not synced"}</span>{project.domains.length > 1 ? ` +${project.domains.length - 1} more` : ""}</div>{project.health && <span className={`health ${project.health.reachable && (project.health.httpStatus ?? 500) < 400 ? "health-good" : "health-alert"}`} title={`Checked ${formatDate(project.health.checkedAt)} · ${project.health.latencyMs}ms`}>{project.health.httpStatus ? `HTTP ${project.health.httpStatus}` : "Unreachable"} · {project.health.latencyMs}ms</span>}</> : "—"}</td>
+      <td>{project.domains.length ? <><div className="hostname-list">{project.domains.map((item) => <span className="hostname-row" key={item.name}><a className="hostname-link" href={`https://${item.name}`} target="_blank" rel="noopener noreferrer">{item.name}<ExternalLink size={12} /></a>{item.kind === "vercel" && <span className="host-chip">Vercel</span>}{item.verified === false && <span className="mini-status orange">Unverified</span>}{item.verified === true && item.kind === "custom" && <span className="mini-status green" title="Verified in Vercel">Verified</span>}</span>)}</div>{project.health && <span className={`health ${project.health.reachable && (project.health.httpStatus ?? 500) < 400 ? "health-good" : "health-alert"}`} title={`Checked ${formatDate(project.health.checkedAt)} · ${project.health.latencyMs}ms`}>{project.health.httpStatus ? `HTTP ${project.health.httpStatus}` : "Unreachable"} · {project.health.latencyMs}ms</span>}</> : "—"}</td>
       <td><span className={`deployment-state text-${deploymentKind}`}><span className="status-dot" />{deployment ? deployment.state : "No data"}</span><span className="cell-note">{deployment?.readyAt ? formatDate(deployment.readyAt) : "Sync for deployment state"}</span></td>
       <td>{project.repository || project.repoUrl ? <a className="repo-link" href={project.repoUrl || undefined} target="_blank" rel="noopener noreferrer"><GitBranch size={14} /><span>{project.repository || "Repository"}</span></a> : <span className="muted">Not connected</span>}{project.productionBranch && <span className="cell-note">Branch · {project.productionBranch}</span>}</td>
       <td><span className={`status-badge ${statusClass(project)}`}>{status === "active" && <span className="status-dot" />}{capitalize(status)}</span>{project.vercelPaused && <span className="cell-note">Paused in Vercel</span>}</td>

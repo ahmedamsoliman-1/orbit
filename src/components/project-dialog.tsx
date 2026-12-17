@@ -16,7 +16,9 @@ export function ProjectDialog({ project, apexDomain, onClose, onSave }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(project?.name ?? "");
-  const [domains, setDomains] = useState(project?.domains.map((item) => item.name).join("\n") ?? "");
+  const [domains, setDomains] = useState(
+    project?.domains.filter((item) => item.kind !== "vercel").map((item) => item.name).join("\n") ?? "",
+  );
   const [description, setDescription] = useState(project?.description ?? "");
   const [repoUrl, setRepoUrl] = useState(project?.repoUrl ?? "");
   const [tags, setTags] = useState(project?.tags.join(", ") ?? "");
@@ -86,7 +88,7 @@ export function ProjectDialog({ project, apexDomain, onClose, onSave }: Props) {
             </label>
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <p className="dialog-footnote">Only hostnames under <strong>{apexDomain}</strong> are accepted. Saving changes Orbit, not Vercel.</p>
+          <p className="dialog-footnote">Only hostnames under <strong>{apexDomain}</strong> are accepted. Hostnames Vercel assigns (<strong>*.vercel.app</strong>) are synced from Vercel and stay attached to the project. Saving changes Orbit, not Vercel.</p>
           <div className="dialog-actions">
             <button className="button button-quiet" type="button" onClick={onClose}>Cancel</button>
             <button className="button button-primary" type="submit" disabled={saving}>{saving ? "Saving…" : project ? "Save changes" : "Add project"}</button>

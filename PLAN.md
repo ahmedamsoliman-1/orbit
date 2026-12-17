@@ -8,7 +8,7 @@ No authentication or unrelated integrations are included, as requested.
 
 - Add project records manually, including subdomain, purpose, lifecycle, tags, repository, and notes.
 - Import matching projects from the official Vercel SDK when a server-side access token is available.
-- Show custom-domain verification, framework, repository, and latest production deployment metadata.
+- Show hostname verification for both custom subdomains and the Vercel-assigned `*.vercel.app` hostname, plus framework, repository, and latest production deployment metadata.
 - Track the Vercel-purchased apex domain's expiry, auto-renew, verification, purchase date, and nameservers.
 - Keep local notes and renewal reminders editable without allowing a sync to overwrite them.
 - Offer an optional HTTP reachability check and clearly distinguish it from Vercel verification.
@@ -32,8 +32,8 @@ No authentication or unrelated integrations are included, as requested.
 
 ## Sync rules
 
-1. Fetch all accessible projects with pagination and fetch their custom domains with bounded concurrency.
-2. Retain only projects with a hostname equal to or ending in the configured `.aamsdn.space` suffix.
+1. Fetch all accessible projects with pagination and fetch all of their hostnames with bounded concurrency: custom subdomains under the apex and the Vercel-assigned `*.vercel.app` hostname.
+2. Retain only projects with a hostname equal to or ending in the configured `.aamsdn.space` suffix; keep every fetched hostname on the imported record.
 3. Match existing imported records by stable Vercel project ID, not display name.
 4. Merge Vercel-owned metadata while retaining Orbit-owned description, tags, lifecycle, and notes.
 5. Keep imported records missing from a later complete sync as `not seen in Vercel`; never automatically delete them.

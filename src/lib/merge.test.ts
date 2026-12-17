@@ -9,7 +9,7 @@ const existing: Project = {
   notes: "Keep this note", status: "archived", tags: ["personal"], repoUrl: "https://github.com/me/manual",
   repository: "me/old", productionBranch: "main", framework: "nextjs", nodeVersion: "24.x",
   rootDirectory: null, vercelId: "prj_123", vercelName: "old-name", source: "vercel",
-  domains: [{ name: "app.aamsdn.space", verified: true, redirect: null }],
+  domains: [{ name: "app.aamsdn.space", verified: true, redirect: null, kind: "custom" }],
   productionDeployment: null, vercelPaused: false, lastSeenAt: null, missingFromVercel: true,
   health: null, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: testTime,
 };
@@ -17,7 +17,7 @@ const existing: Project = {
 const incoming: Omit<Project, "id" | "createdAt"> = {
   ...existing, name: "New name", repository: "me/new", framework: "astro", vercelPaused: false,
   missingFromVercel: false, lastSeenAt: testTime,
-  domains: [{ name: "new.aamsdn.space", verified: true, redirect: null }],
+  domains: [{ name: "new.aamsdn.space", verified: true, redirect: null, kind: "custom" }],
 };
 
 test("sync preserves local fields and matches a stable Vercel ID", () => {
@@ -41,7 +41,7 @@ test("a matching manual record is adopted rather than duplicated", () => {
   const manual = { ...existing, vercelId: null, vercelName: null, source: "manual" as const, status: "active" as const };
   const merged = mergeVercelProject([manual], {
     ...incoming, vercelId: "prj_new",
-    domains: [{ name: "app.aamsdn.space", verified: true, redirect: null }],
+    domains: [{ name: "app.aamsdn.space", verified: true, redirect: null, kind: "custom" }],
   }, testTime);
   assert.equal(merged.id, manual.id);
   assert.equal(merged.vercelId, "prj_new");

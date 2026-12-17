@@ -1,4 +1,4 @@
-import type { ProjectDomain } from "./types";
+import type { DomainKind, ProjectDomain } from "./types";
 
 export function normalizeHostname(value: string): string {
   const trimmed = value.trim().toLowerCase().replace(/\.$/, "");
@@ -25,6 +25,21 @@ export function belongsToApex(hostname: string, apex: string): boolean {
   return host === root || host.endsWith(`.${root}`);
 }
 
+/** Vercel auto-assigns `<project>.vercel.app` (or a suffixed variant) to every project. */
+export function domainKind(hostname: string): DomainKind {
+  return hostname.trim().toLowerCase().replace(/\.$/, "").endsWith(".vercel.app") ? "vercel" : "custom";
+}
+
+/** Custom hostnames first, then Vercel-assigned ones, shortest first within each group. */
+export function sortProjectDomains(domains: ProjectDomain[]): ProjectDomain[] {
+  const rank = (domain: ProjectDomain) => (domain.kind === "vercel" ? 1 : 0);
+  return [...domains].sort(
+    (a, b) => rank(a) - rank(b)
+      || a.name.length - b.name.length
+      || a.name.localeCompare(b.name),
+  );
+}
+
 export function normalizeProjectDomains(domains: string[], apex: string): ProjectDomain[] {
   const hosts = domains.map(normalizeHostname);
   const invalid = hosts.find((host) => !belongsToApex(host, apex));
@@ -32,13 +47,16 @@ export function normalizeProjectDomains(domains: string[], apex: string): Projec
 
   return [...new Set(hosts)]
     .sort()
-    .map((name) => ({ name, verified: null, redirect: null }));
+    .map((name) => ({ name, verified: null, redirect: null, kind: "custom" as const }));
 }
 
 export function primaryDomain(domains: ProjectDomain[], apex: string): ProjectDomain | undefined {
+  const custom = sortProjectDomains(domains.filter((domain) => domain.kind !== "vercel"));
   return (
-    domains.find((domain) => domain.name === apex) ??
-    [...domains].sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name))[0]
+    custom.find((domain) => domain.name === apex) ??
+    custom.find((domain) => domain.verified === true) ??
+    custom[0] ??
+    sortProjectDomains(domains)[0]
   );
 }
 

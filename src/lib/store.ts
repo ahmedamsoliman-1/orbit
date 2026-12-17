@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { apexDomain } from "./config";
-import { normalizeHostname, normalizeProjectDomains } from "./domain";
+import { belongsToApex, normalizeHostname, normalizeProjectDomains, sortProjectDomains } from "./domain";
 import { HttpError } from "./http";
 import { getRedis, redisKeys } from "./redis";
 import type { ApexDomain, Project, ProjectInput, RegistryData, SyncState } from "./types";
@@ -28,6 +28,7 @@ const storedProjectSchema = z.object({
     name: z.string(),
     verified: z.boolean().nullable(),
     redirect: z.string().nullable().default(null),
+    kind: z.enum(["custom", "vercel"]).default("custom"),
   })),
   productionDeployment: z.object({
     url: z.string(), state: z.string(), readyAt: z.string().nullable(),
@@ -104,12 +105,17 @@ async function persist(project: Project) {
   await getRedis().sadd(redisKeys.projects, project.id);
 }
 
-function normalizeInput(input: ProjectInput) {
+function normalizeInput(input: ProjectInput, existing: Project | null = null) {
   try {
     return {
       ...input,
       tags: [...new Set(input.tags.map((tag) => tag.toLowerCase()))].sort(),
-      domains: normalizeProjectDomains(input.domains, apexDomain),
+      domains: sortProjectDomains([
+        ...normalizeProjectDomains(input.domains, apexDomain),
+        // Hostnames Vercel assigns to the project are synced data, not form data:
+        // keep them even though the edit form only lists custom hostnames.
+        ...existing?.domains.filter((domain) => domain.kind === "vercel" && !belongsToApex(domain.name, apexDomain)) ?? [],
+      ]),
     };
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : "Invalid project domains.");
@@ -145,7 +151,7 @@ export async function createProject(input: ProjectInput): Promise<Project> {
 export async function updateProject(id: string, input: ProjectInput): Promise<Project | null> {
   const existing = await getProject(id);
   if (!existing) return null;
-  const value = normalizeInput(input);
+  const value = normalizeInput(input, existing);
   const project: Project = {
     ...existing, name: value.name, description: value.description, notes: value.notes,
     status: value.status, tags: value.tags, repoUrl: value.repoUrl, domains: value.domains,
@@ -224,7 +230,8 @@ export async function getRegistryData(): Promise<RegistryData> {
 }
 
 export function hostnameForProject(project: Project): string | null {
-  const domain = project.domains.find((item) => normalizeHostname(item.name) === apexDomain)
-    ?? [...project.domains].sort((a, b) => a.name.length - b.name.length)[0];
+  const custom = project.domains.filter((domain) => domain.kind !== "vercel" && belongsToApex(domain.name, apexDomain));
+  const domain = custom.find((item) => normalizeHostname(item.name) === apexDomain)
+    ?? [...custom].sort((a, b) => a.name.length - b.name.length)[0];
   return domain ? normalizeHostname(domain.name) : null;
 }
