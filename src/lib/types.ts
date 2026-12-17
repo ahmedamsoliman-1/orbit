@@ -72,12 +72,30 @@ export interface SyncState {
   scanned: number;
 }
 
+export interface AuthInfo {
+  /** The deployment has the Firebase web configuration for Google sign-in. */
+  signInAvailable: boolean;
+  /** The deployment names at least one owner account. */
+  ownerConfigured: boolean;
+}
+
+/** What /api/auth/session returns for the current visitor. */
+export interface Session {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  name: string | null;
+  picture: string | null;
+  isOwner: boolean;
+}
+
 export interface RegistryData {
   projects: Project[];
   domain: ApexDomain;
   sync: SyncState;
   vercelConfigured: boolean;
   apexDomain: string;
+  auth: AuthInfo;
 }
 
 export interface ProjectInput {

@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { apexDomain } from "./config";
+import { authEnabled, ownerAccessConfigured } from "./auth";
 import { belongsToApex, normalizeHostname, normalizeProjectDomains, sortProjectDomains } from "./domain";
 import { HttpError } from "./http";
 import { getRedis, redisKeys } from "./redis";
@@ -226,7 +227,11 @@ export async function getRegistryData(): Promise<RegistryData> {
   const [projects, domain, sync] = await Promise.all([
     listProjects(), getApexDomain(), getSyncState(),
   ]);
-  return { projects, domain, sync, vercelConfigured: isVercelConfigured, apexDomain };
+  return {
+    projects, domain, sync,
+    vercelConfigured: isVercelConfigured, apexDomain,
+    auth: { signInAvailable: authEnabled, ownerConfigured: ownerAccessConfigured },
+  };
 }
 
 export function hostnameForProject(project: Project): string | null {

@@ -7,7 +7,8 @@ A small, self-contained Next.js registry for Vercel projects under `*.aamsdn.spa
 - Track the Vercel-purchased apex domain's expiry, auto-renew, purchase date, verification, and nameservers.
 - Preserve local descriptions, tags, lifecycle choices, notes, and renewal-reference settings across syncs.
 - Optionally check live HTTP reachability, separately from Vercel metadata.
-- Persist all registry records in Upstash Redis. No authentication or unrelated integrations.
+- Persist all registry records in Upstash Redis.
+- Google sign-in with Firebase Authentication: anyone can view the registry, only the owner can change it.
 
 See [PLAN.md](./PLAN.md) for scope, architecture, sync rules, and intentional non-goals.
 
@@ -61,6 +62,16 @@ Only projects with at least one hostname equal to `aamsdn.space` or ending in `.
 
 A missing `VERCEL_TEAM_ID` when resources are team-owned, a token without access to the correct account, or limited project/domain access can produce a `403`/`404`. Check the token scope first. The sync UI reports a safe failure message and does not deliberately overwrite synced records after an upstream failure. Once a full sync succeeds, imported projects missing from that sync are marked **Not seen in Vercel**, not deleted.
 
+## Google sign-in and owner access
+
+Orbit uses Firebase Authentication with the Google provider:
+
+- **Anyone can view.** The registry page and `GET` endpoints are public, and every write endpoint (add/edit/delete projects, sync, domain notes, reachability checks) verifies a Firebase ID token server-side before touching Redis.
+- **Only the owner can write.** After a Google sign-in, the ID token is checked against the allowlist in `ORBIT_OWNER_EMAILS` (comma-separated Google emails) or `ORBIT_OWNER_UIDS` (comma-separated Firebase UIDs). Everyone else — including signed-in visitors — stays read-only, and the UI disables the buttons accordingly.
+- **Configuration.** Add the Firebase web config (`NEXT_PUBLIC_FIREBASE_*`) and `ORBIT_OWNER_EMAILS` to the environment. In the Firebase console, enable **Authentication → Sign-in method → Google** and add your deployment domains (e.g. `orbit.aamsdn.space`, `localhost`) under **Authentication → Settings → Authorized domains**.
+- **How verification works.** Orbit verifies tokens with `jose` against Google's public securetoken JWKS (issuer/audience bound to the Firebase project), so **no Firebase service-account private key is needed or used**. The web config values are public identifiers, not secrets.
+- **Fail-safe defaults.** Without a Firebase project configured, or with an empty allowlist, every visitor is read-only. An expired or invalid token returns `401`; a signed-in non-owner returns `403`.
+
 ## Domain renewal management
 
 The domain panel tracks the metadata returned by Vercel and offers local notes, an annual-cost reference field, and an expiry-reminder window. The latter makes an approaching expiry appear as an attention item; this version does not send notifications or run scheduled syncs.
@@ -71,13 +82,14 @@ Use **Manage renewal & DNS in Vercel** to enable auto-renew, renew early, change
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/projects` | Current registry |
-| `POST` | `/api/projects` | Add a manual record |
-| `PATCH` | `/api/projects/:id` | Edit local record fields |
-| `DELETE` | `/api/projects/:id` | Remove from Orbit only |
-| `POST` | `/api/sync` | Read-only Vercel sync into Redis |
-| `PATCH` | `/api/domain` | Local domain notes and reminder settings |
-| `POST` | `/api/projects/:id/health` | One bounded HTTP reachability check |
+| `GET` | `/api/projects` | Current registry (public) |
+| `GET` | `/api/auth/session` | Who the bearer token belongs to, and whether it may change Orbit |
+| `POST` | `/api/projects` | Add a manual record (owner only) |
+| `PATCH` | `/api/projects/:id` | Edit local record fields (owner only) |
+| `DELETE` | `/api/projects/:id` | Remove from Orbit only (owner only) |
+| `POST` | `/api/sync` | Read-only Vercel sync into Redis (owner only) |
+| `PATCH` | `/api/domain` | Local domain notes and reminder settings (owner only) |
+| `POST` | `/api/projects/:id/health` | One bounded HTTP reachability check (owner only) |
 | `GET` | `/api/health` | Redis connectivity and setup status |
 
 ## Checks
@@ -93,9 +105,9 @@ Tests cover DNS-label/hostname validation, renewal thresholds, and local-field p
 
 ## Deploy and safety
 
-Deploy like any Next.js App Router application to Vercel and configure the same server-side environment variables there. All application keys are prefixed and secrets are excluded by `.gitignore`; `.env.example` is the only environment template committed.
+Deploy like any Next.js App Router application to Vercel and configure the same server-side environment variables there — including the `NEXT_PUBLIC_FIREBASE_*` values, which are read at build time. All application keys are prefixed and secrets are excluded by `.gitignore`; `.env.example` is the only environment template committed.
 
-**There is deliberately no application authentication or write protection.** Anyone who can access a public deployment could add, edit, delete, sync, or trigger reachability checks, although Orbit never exposes your Redis/Vercel tokens. Keep the deployment private or add platform-level protection before exposing it. If you need public multi-user access, add authentication and authorization first.
+**Registry content is public; changes are owner-only.** Visitors can read everything but every mutating endpoint verifies a Firebase ID token and the owner allowlist (`ORBIT_OWNER_EMAILS` / `ORBIT_OWNER_UIDS`) before writing. Orbit never exposes your Redis or Vercel tokens, and never needs a Firebase service-account key. With no Firebase configuration or an empty allowlist the deployment is read-only for everyone, so an unset variable can never silently open write access.
 
 ## Small next steps
 

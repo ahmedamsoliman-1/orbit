@@ -2,7 +2,7 @@
 
 Orbit is a deliberately small Next.js dashboard for the projects served under `*.aamsdn.space`.
 It combines local notes with read-only metadata from Vercel and persists everything in Upstash Redis.
-No authentication or unrelated integrations are included, as requested.
+Google sign-in via Firebase Authentication keeps the registry public to read and owner-only to change; no other integrations are included.
 
 ## Goals
 
@@ -13,10 +13,11 @@ No authentication or unrelated integrations are included, as requested.
 - Keep local notes and renewal reminders editable without allowing a sync to overwrite them.
 - Offer an optional HTTP reachability check and clearly distinguish it from Vercel verification.
 - Allow safe removal from the Orbit registry only; never delete a Vercel project or domain.
+- Let anyone view the registry, and verify a Firebase Google sign-in plus an owner allowlist before any write.
 
 ## Non-goals for this first version
 
-- Authentication and multi-user access control.
+- Multi-user roles, team management, or authorization beyond the single owner allowlist.
 - Automatic renewal, purchases, DNS edits, project deletion, or other Vercel write operations.
 - Usage or spend analytics that are not returned by the selected project/domain endpoints.
 - A cron job, notification service, or general-purpose uptime monitoring system.
@@ -28,7 +29,8 @@ No authentication or unrelated integrations are included, as requested.
 - **Redis layout:** an indexed set of project IDs; one JSON value per project; a JSON apex-domain record; and a small JSON sync-state value.
 - **Vercel SDK, server-only:** paginated `projects.getProjects`, per-project `projects.getProjectDomains`, and `domains.getDomain`. Only projects with a configured matching subdomain are imported.
 - **Validation:** Zod at API boundaries, strict hostname checks under the configured apex domain, and bounded strings/arrays.
-- **API routes:** project CRUD, Vercel sync, domain notes/reminder settings, Redis health, and manual reachability checks.
+- **Auth, verify-only:** the browser signs in with Google via the Firebase SDK; every mutating API route verifies the ID token with `jose` against Google's public securetoken JWKS (issuer/audience bound to the Firebase project) and checks an owner allowlist (`ORBIT_OWNER_EMAILS`/`ORBIT_OWNER_UIDS`). No service-account key, no session cookies; a missing configuration fails closed to read-only.
+- **API routes:** project CRUD, Vercel sync, domain notes/reminder settings, Redis health, sign-in session info, and manual reachability checks.
 
 ## Sync rules
 
@@ -42,12 +44,13 @@ No authentication or unrelated integrations are included, as requested.
 
 ## UI
 
-- Header with Vercel connection indicator, manual-add action, and sync action.
+- Header with Vercel connection indicator, Google sign-in/owner chip, manual-add action, and sync action.
 - Overview counts for total projects, active projects, verified subdomains, and items needing attention.
 - Search plus lifecycle filters, with a compact desktop table and responsive stacked cards.
 - Project add/edit dialog and a confirmation step for removal from Orbit.
 - A clearly separated domain panel with renewal countdown, auto-renew state, nameservers, local notes, and a link to manage the domain in Vercel.
 - Empty, loading, validation, Redis-error, missing-token, and partial reachability states.
+- Write actions are disabled with a sign-in hint for visitors; the owner sees an Owner chip after signing in.
 
 ## Configuration
 
@@ -58,12 +61,14 @@ The committed `.env.example` documents placeholders only; real environment files
 - `ORBIT_APEX_DOMAIN` — optional, defaults to `aamsdn.space`.
 - `VERCEL_ACCESS_TOKEN` — optional for manual-only use; required to sync.
 - `VERCEL_TEAM_ID` — optional; use it when the resources belong to a team rather than the personal account.
+- `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, and the rest of the Firebase web config — required for Google sign-in.
+- `ORBIT_OWNER_EMAILS` / `ORBIT_OWNER_UIDS` — the only accounts allowed to change Orbit; empty keeps everyone read-only.
 
 ## Verification
 
-- Unit checks for apex-domain matching, normalization, renewal thresholds, and sync merge behavior.
+- Unit checks for apex-domain matching, normalization, renewal thresholds, sync merge behavior, owner matching, and route-level auth rejection of anonymous and forged-token writes.
 - TypeScript typecheck, ESLint, and a production Next.js build.
-- A local browser smoke check with the development server; real sync requires credentials not stored in this repository.
+- A local browser smoke check with the development server; real sync and a real Google sign-in require credentials not stored in this repository.
 
 ## Later options
 

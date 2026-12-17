@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
+import { requireOwner } from "@/lib/auth";
 import { apexDomain } from "@/lib/config";
 import { belongsToApex, normalizeHostname } from "@/lib/domain";
 import { apiError, HttpError } from "@/lib/http";
 import { getProject, getRegistryData, hostnameForProject, recordHealth } from "@/lib/store";
 import { idSchema } from "@/lib/validation";
 
-export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
+    await requireOwner(request);
     const id = idSchema.parse((await context.params).id);
     const project = await getProject(id);
     if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });

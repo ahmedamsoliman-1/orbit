@@ -1,5 +1,6 @@
 import { RegistryDashboard } from "@/components/registry-dashboard";
 import { apexDomain, isVercelConfigured } from "@/lib/config";
+import { authEnabled, ownerAccessConfigured } from "@/lib/auth";
 import { HttpError } from "@/lib/http";
 import { emptyApexDomain, getRegistryData } from "@/lib/store";
 import type { RegistryData } from "@/lib/types";
@@ -23,6 +24,7 @@ export default async function Home() {
       sync: { lastSuccessfulAt: null, imported: 0, scanned: 0 },
       vercelConfigured: isVercelConfigured,
       apexDomain,
+      auth: { signInAvailable: authEnabled, ownerConfigured: ownerAccessConfigured },
     };
   }
 

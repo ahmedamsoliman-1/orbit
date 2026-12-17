@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireOwner } from "@/lib/auth";
 import { apiError } from "@/lib/http";
 import { deleteProject, getRegistryData, updateProject } from "@/lib/store";
 import { idSchema, projectInputSchema } from "@/lib/validation";
@@ -7,6 +8,7 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, context: Context) {
   try {
+    await requireOwner(request);
     const id = idSchema.parse((await context.params).id);
     const input = projectInputSchema.parse(await request.json());
     const project = await updateProject(id, input);
@@ -17,8 +19,9 @@ export async function PATCH(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
+export async function DELETE(request: Request, context: Context) {
   try {
+    await requireOwner(request);
     const id = idSchema.parse((await context.params).id);
     if (!await deleteProject(id)) {
       return NextResponse.json({ error: "Project not found." }, { status: 404 });

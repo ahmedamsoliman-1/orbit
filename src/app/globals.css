@@ -45,6 +45,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .scope-label { color: var(--muted); font-family: var(--font-geist-mono), monospace; font-size: 12px; }
 .connection { display: flex; align-items: center; gap: 8px; color: #b0bbb2; font-size: 12px; }
 .connection-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green-dark); box-shadow: 0 0 0 4px #8bc48b0b; }
+.user-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 7px 5px 5px; border: 1px solid #354036; border-radius: 999px; background: #1a211c; font-size: 11px; color: #d7e0d8; }
+.user-owner { border-color: #4a6b45; }
+.user-email { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.owner-chip { font-family: var(--font-geist-mono), monospace; font-size: 8px; letter-spacing: .8px; text-transform: uppercase; color: #9fd39a; background: #24331f; border-radius: 999px; padding: 2px 7px; }
+.user-avatar { border-radius: 50%; flex-shrink: 0; }
+.button-signin { min-height: 32px; padding: 6px 13px; font-size: 11px; }
+.user-chip .icon-button { width: 24px; height: 24px; border: 0; background: none; }
+input:disabled, textarea:disabled, select:disabled { color: var(--muted); background: #171d18; cursor: not-allowed; }
 .manual-dot { background: var(--faint); box-shadow: none; }
 .shell { width: min(1296px, calc(100% - 80px)); margin: 0 auto; }
 .hero { display: flex; align-items: center; justify-content: space-between; gap: 50px; padding: 70px 0 55px; }

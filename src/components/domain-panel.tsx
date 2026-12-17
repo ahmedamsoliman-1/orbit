@@ -8,10 +8,11 @@ import type { ApexDomain } from "@/lib/types";
 interface Props {
   domain: ApexDomain;
   saving: boolean;
+  canEdit: boolean;
   onSave: (value: { notes: string; renewalCost: string; renewalReminderDays: number }) => Promise<void>;
 }
 
-export function DomainPanel({ domain, saving, onSave }: Props) {
+export function DomainPanel({ domain, saving, canEdit, onSave }: Props) {
   const [notes, setNotes] = useState(domain.notes);
   const [cost, setCost] = useState(domain.renewalCost);
   const [reminderDays, setReminderDays] = useState(domain.renewalReminderDays);
@@ -64,16 +65,16 @@ export function DomainPanel({ domain, saving, onSave }: Props) {
         <div><ShieldCheck size={20} className="text-green" /><h3>Your domain notes</h3></div>
         <p>These stay in Orbit and are not overwritten by Vercel sync.</p>
         <label>Annual renewal cost <span className="hint">your own reference</span>
-          <input value={cost} maxLength={60} onChange={(event) => setCost(event.target.value)} placeholder="e.g. $20 / year" />
+          <input value={cost} maxLength={60} disabled={!canEdit} onChange={(event) => setCost(event.target.value)} placeholder="e.g. $20 / year" />
         </label>
         <label>Remind me <span className="hint">days before expiry</span>
-          <input type="number" min={1} max={365} value={reminderDays} onChange={(event) => setReminderDays(event.target.valueAsNumber)} required />
+          <input type="number" min={1} max={365} value={reminderDays} disabled={!canEdit} onChange={(event) => setReminderDays(event.target.valueAsNumber)} required />
         </label>
         <label>Notes
-          <textarea rows={5} maxLength={4000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Renewal owner, billing context, DNS notes…" />
+          <textarea rows={5} maxLength={4000} disabled={!canEdit} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Renewal owner, billing context, DNS notes…" />
         </label>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="button button-secondary" type="submit" disabled={saving}>{saving ? "Saving…" : <><Check size={15} /> Save domain notes</>}</button>
+        <button className="button button-secondary" type="submit" disabled={saving || !canEdit} title={canEdit ? undefined : "Sign in as the Orbit owner to save notes"}>{saving ? "Saving…" : <><Check size={15} /> Save domain notes</>}</button>
         <div className="domain-caveat"><CircleAlert size={15} /><span>Renewal reminders appear here. Enabling auto-renew or renewing now is deliberately left to Vercel.</span></div>
       </form>
     </section>

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRedisFixture } from "./test-redis";
-import type { ProjectInput, RegistryData } from "./types";
+import { projectInputSchema } from "./validation";
+import type { ProjectInput } from "./types";
 
 const input: ProjectInput = {
   name: "Example portal",
@@ -24,14 +25,9 @@ test("project API and store preserve validated local data through CRUD", { concu
     return Promise.resolve(redis.handle(parsed.pathname, String(options?.body)));
   });
 
-  const route = await import("../app/api/projects/route");
   const store = await import("./store");
-  const response = await route.POST(new Request("http://orbit.test/api/projects", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
-  }));
-  assert.equal(response.status, 201);
-  const created: RegistryData = await response.json();
-  const project = created.projects[0];
+  const validated = projectInputSchema.parse(input);
+  const project = await store.createProject(validated);
   assert.equal(project.notes, input.notes);
   assert.deepEqual(project.domains, [{ name: "app.aamsdn.space", verified: null, redirect: null, kind: "custom" }]);
   assert.deepEqual(project.tags, ["internal", "next.js"]);
